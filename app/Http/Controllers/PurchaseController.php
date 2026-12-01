@@ -196,10 +196,19 @@ class PurchaseController extends Controller
                 $categoryName = 'Lain-lain';
             }
 
+            $rawProof = $row['transaction_proof_id'] ?? null;
+            $proofId = $this->resolveTransactionProofId($rawProof);
+
             if (!empty($row['id'])) {
                 $item = PurchaseItem::find($row['id']);
                 if ($item && $item->purchase->pertanian->user_id === Auth::id()) {
                     $oldPurchaseId = $item->purchase_id;
+                    $resolvedProofForUpdate = $item->transaction_proof_id;
+                    if (array_key_exists('transaction_proof_id', $row)) {
+                        $resolvedProofForUpdate = ($rawProof === null || $rawProof === '')
+                            ? null
+                            : ($proofId ?? $item->transaction_proof_id);
+                    }
                     $item->update([
                         'purchase_id' => $purchase->id,
                         'purchase_category_id' => $catId,
@@ -209,7 +218,7 @@ class PurchaseController extends Controller
                         'qty' => $qty,
                         'unit_price' => $unitPrice,
                         'total_price' => $totalPrice,
-                        'transaction_proof_id' => current(array_filter([$row['transaction_proof_id'] ?? null, $item->transaction_proof_id])) ?: null,
+                        'transaction_proof_id' => $resolvedProofForUpdate,
                     ]);
                     if ($oldPurchaseId != $purchase->id) {
                         $oldPurchase = \App\Models\Purchase::find($oldPurchaseId);
@@ -231,7 +240,7 @@ class PurchaseController extends Controller
                     'qty' => $qty,
                     'unit_price' => $unitPrice,
                     'total_price' => $totalPrice,
-                    'transaction_proof_id' => $row['transaction_proof_id'] ?? null,
+                    'transaction_proof_id' => $proofId,
                 ]);
                 $savedData[] = ['index' => $row['index'], 'id' => $item->id];
                 \Illuminate\Support\Facades\Log::info("Created new item: ", ['id' => $item->id, 'purchase_id' => $purchase->id, 'qty' => $qty, 'price' => $unitPrice]);
@@ -272,6 +281,43 @@ class PurchaseController extends Controller
             }
         }
         return response()->json(['message' => 'Deleted']);
+    }
+
+    /**
+     * Resolve transaction proof ID safely from numeric ID or proof name string.
+     */
+    private function resolveTransactionProofId($rawProof): ?int
+    {
+        if ($rawProof === null || $rawProof === '') {
+            return null;
+        }
+
+        $proofStr = trim((string) $rawProof);
+        if (
+            $proofStr === '' ||
+            $proofStr === 'NEW_PROOF' ||
+            str_contains($proofStr, '+ Tambah')
+        ) {
+            return null;
+        }
+
+        if (is_numeric($proofStr)) {
+            return \App\Models\TransactionProof::where('user_id', Auth::id())
+                ->where('id', (int) $proofStr)
+                ->value('id');
+        }
+
+        $proofId = \App\Models\TransactionProof::where('user_id', Auth::id())
+            ->where('name', $proofStr)
+            ->value('id');
+
+        if ($proofId) {
+            return $proofId;
+        }
+
+        return \App\Models\TransactionProof::where('user_id', Auth::id())
+            ->where('name', 'like', $proofStr . '%')
+            ->value('id');
     }
 
     private function cleanUpCorruptRecords()

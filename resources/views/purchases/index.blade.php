@@ -387,6 +387,15 @@
             overflow-y: auto !important;
         }
 
+        .jdropdown-default .jdropdown-container {
+            z-index: 9000 !important;
+            min-width: 240px !important;
+        }
+        .jexcel > tbody > tr > td:last-child .jdropdown-default .jdropdown-container {
+            right: 0px !important;
+            left: auto !important;
+        }
+
         .jdropdown-container,
         .jdropdown-picker,
         .jdropdown-picker .jdropdown-container,
@@ -586,6 +595,38 @@
                 initialData.push(['', '', '', '', '', '', '', '', '', '', '']);
             }
 
+            function resolveDropdownId(sourceList, val) {
+                if (val === null || val === undefined || val === '') return null;
+                var list = Array.isArray(sourceList) ? sourceList : [];
+                var strVal = String(val).trim();
+                if (!strVal) return null;
+
+                var byId = list.find(function(item) {
+                    return item && String(item.id) === strVal;
+                });
+                if (byId) return byId.id;
+
+                var lower = strVal.toLowerCase();
+                var byExactName = list.find(function(item) {
+                    return item && item.name && String(item.name).trim().toLowerCase() === lower;
+                });
+                if (byExactName) return byExactName.id;
+
+                var byPrefix = list.find(function(item) {
+                    return item && item.name && String(item.name).trim().toLowerCase().indexOf(lower) === 0;
+                });
+                if (byPrefix) return byPrefix.id;
+
+                return undefined;
+            }
+
+            function resolveProofId(val) {
+                var sourceList = (spreadsheet && spreadsheet.options && spreadsheet.options.columns[10] && spreadsheet.options.columns[10].source)
+                    ? spreadsheet.options.columns[10].source
+                    : proofs;
+                return resolveDropdownId(sourceList, val);
+            }
+
             function parseQty(val) {
                 if (val === null || val === undefined || val === '') return null;
                 if (typeof val === 'number') return isNaN(val) ? null : val;
@@ -688,6 +729,13 @@
                                     } else {
                                         val = Math.round(num).toString();
                                     }
+                                }
+                            } else if (colOptions && colOptions.type === 'dropdown' && colOptions.source) {
+                                var matchedDropdownId = resolveDropdownId(colOptions.source, val);
+                                if (matchedDropdownId !== undefined && matchedDropdownId !== null) {
+                                    val = String(matchedDropdownId);
+                                } else if (targetCol === 10) {
+                                    val = '';
                                 }
                             }
                             processedCols.push(val);
@@ -801,6 +849,20 @@
                                 });
                             }
                         });
+                    } else if (x == 10 && value !== null && value !== '') {
+                        var resolvedProofOnEdit = resolveProofId(value);
+                        if (resolvedProofOnEdit === undefined) {
+                            spreadsheet.setValueFromCoords(10, y, '', true);
+                            var proofListNow = (spreadsheet.options && spreadsheet.options.columns[10] && spreadsheet.options.columns[10].source) || proofs;
+                            if (!proofListNow || proofListNow.length === 0) {
+                                toastr.warning('Daftar Bukti Transaksi masih kosong. Unggah bukti terlebih dahulu di menu Bukti Transaksi.');
+                            } else {
+                                toastr.warning('Bukti transaksi "' + value + '" tidak ditemukan. Pilih dari daftar dropdown yang tersedia.');
+                            }
+                        } else if (String(resolvedProofOnEdit) !== String(value)) {
+                            spreadsheet.setValueFromCoords(10, y, resolvedProofOnEdit, true);
+                        }
+                        updateTotalAndRow();
                     } else {
                         if (x == 7 || x == 8) {
                             var sheetInstance = instance.jexcel || instance.jspreadsheet || spreadsheet;
@@ -1018,6 +1080,17 @@
                         let cleanTotal = row[9];
                         if (typeof cleanTotal === 'string') cleanTotal = cleanTotal.replace(/,/g, '');
 
+                        let proofVal = row[10] || null;
+                        if (proofVal !== null) {
+                            let resolvedProofForSave = resolveProofId(proofVal);
+                            if (resolvedProofForSave === undefined) {
+                                spreadsheet.setValueFromCoords(10, i, '', true);
+                                proofVal = null;
+                            } else {
+                                proofVal = resolvedProofForSave;
+                            }
+                        }
+
                         validData.push({
                             index: i,
                             id: row[0] || null,
@@ -1030,7 +1103,7 @@
                             qty: row[7] !== "" && row[7] !== null ? parseQty(row[7]) : null,
                             unit_price: row[8] !== "" && row[8] !== null ? row[8] : null,
                             total_price: cleanTotal,
-                            transaction_proof_id: row[10] || null
+                            transaction_proof_id: proofVal
                         });
                     } else if (hasAnyData) {
                         hasIncompleteRow = true;
