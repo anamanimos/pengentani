@@ -353,7 +353,7 @@ class PurchaseController extends Controller
                 return [
                     'id' => $p->id,
                     'name' => $p->name,
-                    'url' => \Illuminate\Support\Facades\Storage::url($p->file_path)
+                    'url' => $p->url
                 ];
             });
 

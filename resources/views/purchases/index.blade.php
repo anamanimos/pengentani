@@ -390,10 +390,7 @@
         .jdropdown-default .jdropdown-container {
             z-index: 9000 !important;
             min-width: 240px !important;
-        }
-        .jexcel > tbody > tr > td:last-child .jdropdown-default .jdropdown-container {
-            right: 0px !important;
-            left: auto !important;
+            max-width: calc(100vw - 24px) !important;
         }
 
         .jdropdown-container,
@@ -679,9 +676,23 @@
                  $('#total-amount').text('Rp ' + new Intl.NumberFormat('id-ID').format(total));
              }
 
+             let lastEditionStartTime = 0;
+
              var spreadsheet = jspreadsheet(document.getElementById('spreadsheet'), {
                  data: initialData,
                  tableOverflow: true,
+                 oneditionstart: function() {
+                     lastEditionStartTime = Date.now();
+                     setTimeout(function() {
+                         var openCont = document.querySelector('.jdropdown-default.jdropdown-focus .jdropdown-container');
+                         if (openCont) {
+                             var rect = openCont.getBoundingClientRect();
+                             if (rect.right > window.innerWidth - 12) {
+                                 openCont.style.left = Math.max(12, window.innerWidth - rect.width - 12) + 'px';
+                             }
+                         }
+                     }, 0);
+                 },
                  onbeforepaste: function(instance, data, x, y) {
                     var sheetInstance = instance.jexcel || instance.jspreadsheet || spreadsheet;
                     if (!data) return data;
@@ -949,6 +960,22 @@
                     updateTotalAndRow();
                 }
             });
+
+            // Prevent jexcel scrollControls from immediately closing dropdowns on right/bottom edge cells
+            if (typeof spreadsheet.scrollControls === 'function') {
+                var origPurchaseScrollControls = spreadsheet.scrollControls;
+                spreadsheet.scrollControls = function(e) {
+                    if (spreadsheet.edition && (Date.now() - lastEditionStartTime < 450)) {
+                        if (typeof spreadsheet.wheelControls === 'function') spreadsheet.wheelControls();
+                        return;
+                    }
+                    if (spreadsheet.edition && document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('jdropdown-header')) {
+                        if (typeof spreadsheet.wheelControls === 'function') spreadsheet.wheelControls();
+                        return;
+                    }
+                    return origPurchaseScrollControls.call(this, e);
+                };
+            }
 
             var purchaseBeforeDeleteRow = spreadsheet.options.onbeforedeleterow;
 
