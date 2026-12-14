@@ -518,6 +518,10 @@ class InvestorDashboardController extends Controller
         }
         $proofOptions = $proofOptions->sort();
 
+        $backUrl = $isInvestor
+            ? route('investor.pertanian.show', $pertanian->uuid)
+            : route('investor.project.detail', $pertanian->uuid);
+
         return view('investor.laporan-print', compact(
             'user',
             'pertanian',
@@ -530,7 +534,8 @@ class InvestorDashboardController extends Controller
             'zakatPersen',
             'shareFactor',
             'isInvestor',
-            'proofOptions'
+            'proofOptions',
+            'backUrl'
         ));
     }
 
