@@ -316,7 +316,7 @@
                 @forelse($pertanian->incomes as $income)
                     <div class="detail-item">
                         <span style="color: var(--text-muted);">{{ \Carbon\Carbon::parse($income->date)->format('d M') }} - {{ $income->description ?? 'Penjualan' }}</span>
-                        <span style="font-weight: 500;">Rp {{ number_format($income->nominal, 0, ',', '.') }}</span>
+                        <span style="font-weight: 500;">Rp {{ number_format($income->amount, 0, ',', '.') }}</span>
                     </div>
                 @empty
                     <div class="detail-item" style="color: var(--text-muted); justify-content: center; font-style: italic;">Belum ada pendapatan</div>

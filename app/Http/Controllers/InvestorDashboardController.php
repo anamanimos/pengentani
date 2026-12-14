@@ -216,7 +216,7 @@ class InvestorDashboardController extends Controller
             ->whereIn('entity_id', $entityIds)
             ->firstOrFail();
 
-        $totalIncome = $pertanian->incomes->sum('nominal');
+        $totalIncome = $pertanian->incomes->sum('amount');
         $totalPurchase = $pertanian->purchases->sum(function($p) { return $p->items->sum('total_price'); });
         $totalWorker = $pertanian->workerJobs->sum('wage');
         
