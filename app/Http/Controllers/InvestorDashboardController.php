@@ -433,7 +433,19 @@ class InvestorDashboardController extends Controller
 
         // Ambil data pertanian dan relasinya
         $pertanian = \App\Models\Pertanian::where('uuid', $uuid)
-            ->with(['kebun', 'admin', 'incomes', 'purchases.items', 'purchases.store', 'workerJobs.worker', 'workerJobs.category'])
+            ->with([
+                'kebun',
+                'admin',
+                'incomes.transactionProof',
+                'incomes.category',
+                'incomes.tengkulak',
+                'purchases.items.transactionProof',
+                'purchases.items.purchaseCategory',
+                'purchases.store',
+                'workerJobs.worker',
+                'workerJobs.category',
+                'workerJobs.transactionProof',
+            ])
             ->firstOrFail();
 
         // Pastikan user berhak melihat (sebagai admin, pengelola, atau investor)
@@ -457,11 +469,13 @@ class InvestorDashboardController extends Controller
 
         $userProfit = 0;
         $roleName = '';
+        $shareFactor = 0;
 
         if ($isInvestor) {
             $inv = PertanianInvestor::where('pertanian_id', $pertanian->id)->whereIn('entity_id', $entityIds)->first();
             if (!is_null($inv->porsi_bagi_hasil)) {
-                $userProfit = $labaSetelahZakat * ($inv->porsi_bagi_hasil / 100);
+                $shareFactor = $inv->porsi_bagi_hasil / 100;
+                $userProfit = $labaSetelahZakat * $shareFactor;
             } else {
                 $persentaseInvestorTotal = $pertanian->persentase_investor ?? 0;
                 $batasanInvestasi = $pertanian->batasan_investasi;
@@ -469,19 +483,129 @@ class InvestorDashboardController extends Controller
                     $batasanInvestasi = \App\Models\PertanianInvestor::where('pertanian_id', $pertanian->id)->sum('besaran_investasi');
                 }
                 $proportion = $batasanInvestasi > 0 ? ($inv->besaran_investasi / $batasanInvestasi) : 0;
-                $userProfit = $labaSetelahZakat * ($persentaseInvestorTotal / 100) * $proportion;
+                $shareFactor = ($persentaseInvestorTotal / 100) * $proportion;
+                $userProfit = $labaSetelahZakat * $shareFactor;
             }
             $roleName = 'Investor';
         } elseif ($isAdmin) {
-            $userProfit = $labaSetelahZakat > 0 ? $labaSetelahZakat * (($pertanian->persentase_admin ?? 0) / 100) : 0;
+            $shareFactor = ($pertanian->persentase_admin ?? 0) / 100;
+            $userProfit = $labaSetelahZakat > 0 ? $labaSetelahZakat * $shareFactor : 0;
             $roleName = 'Admin';
         } elseif ($isPengelola) {
-            $userProfit = $labaSetelahZakat > 0 ? $labaSetelahZakat * (($pertanian->persentase_pengelola ?? 0) / 100) : 0;
+            $shareFactor = ($pertanian->persentase_pengelola ?? 0) / 100;
+            $userProfit = $labaSetelahZakat > 0 ? $labaSetelahZakat * $shareFactor : 0;
             $roleName = 'Pengelola';
         }
 
+        // Kumpulkan daftar unik bukti transaksi pada proyek ini untuk filter
+        $proofOptions = collect();
+        foreach ($pertanian->incomes as $income) {
+            if ($income->transactionProof) {
+                $proofOptions->put($income->transactionProof->id, $income->transactionProof->name);
+            }
+        }
+        foreach ($pertanian->purchases as $purchase) {
+            foreach ($purchase->items as $item) {
+                if ($item->transactionProof) {
+                    $proofOptions->put($item->transactionProof->id, $item->transactionProof->name);
+                }
+            }
+        }
+        foreach ($pertanian->workerJobs as $job) {
+            if ($job->transactionProof) {
+                $proofOptions->put($job->transactionProof->id, $job->transactionProof->name);
+            }
+        }
+        $proofOptions = $proofOptions->sort();
+
         return view('investor.laporan-print', compact(
-            'user', 'pertanian', 'totalIncome', 'totalPurchase', 'totalWorker', 'labaBersih', 'userProfit', 'roleName'
+            'user',
+            'pertanian',
+            'totalIncome',
+            'totalPurchase',
+            'totalWorker',
+            'labaBersih',
+            'userProfit',
+            'roleName',
+            'zakatPersen',
+            'shareFactor',
+            'isInvestor',
+            'proofOptions'
+        ));
+    }
+
+    public function proofDetail($uuid, \App\Models\TransactionProof $transactionProof)
+    {
+        $user = Auth::user();
+        $entityIds = $user->entities()->pluck('entities.id')->toArray();
+
+        $pertanian = \App\Models\Pertanian::where('uuid', $uuid)
+            ->with(['kebun'])
+            ->firstOrFail();
+
+        $isInvestor = PertanianInvestor::where('pertanian_id', $pertanian->id)->whereIn('entity_id', $entityIds)->exists();
+        $isAdmin = $pertanian->admin_id == $user->id;
+        $isPengelola = in_array($pertanian->pengelola_entity_id, $entityIds);
+
+        if (!$isInvestor && !$isAdmin && !$isPengelola) {
+            abort(403, 'Anda tidak memiliki akses ke proyek ini.');
+        }
+
+        // Pastikan bukti transaksi memang terhubung dengan minimal 1 transaksi di proyek ini
+        $isLinkedToPertanian = $transactionProof->incomes()->where('pertanian_id', $pertanian->id)->exists()
+            || $transactionProof->workerJobs()->where('pertanian_id', $pertanian->id)->exists()
+            || $transactionProof->purchaseItems()->whereHas('purchase', function ($q) use ($pertanian) {
+                $q->where('pertanian_id', $pertanian->id);
+            })->exists();
+
+        if (!$isLinkedToPertanian) {
+            abort(403, 'Bukti transaksi ini tidak terkait dengan proyek pertanian yang dipilih.');
+        }
+
+        $transactionProof->load([
+            'purchaseItems.purchase.pertanian.kebun',
+            'purchaseItems.purchase.store',
+            'purchaseItems.purchaseCategory',
+            'incomes.pertanian.kebun',
+            'incomes.category',
+            'incomes.tengkulak',
+            'workerJobs.pertanian.kebun',
+            'workerJobs.worker',
+            'workerJobs.category',
+        ]);
+
+        $transactionProof->setRelation('purchaseItems', $transactionProof->purchaseItems->sortBy(function ($item) {
+            return $item->purchase && $item->purchase->date ? $item->purchase->date->format('Y-m-d') : '';
+        })->values());
+        $transactionProof->setRelation('incomes', $transactionProof->incomes->sortBy('date')->values());
+        $transactionProof->setRelation('workerJobs', $transactionProof->workerJobs->sortBy('date')->values());
+
+        $userInvestedPertanianIds = PertanianInvestor::whereIn('entity_id', $entityIds)
+            ->pluck('pertanian_id')
+            ->unique()
+            ->toArray();
+
+        if (!$isInvestor) {
+            $userInvestedPertanianIds[] = $pertanian->id;
+            $userInvestedPertanianIds = array_unique($userInvestedPertanianIds);
+        }
+
+        $totalPurchases = $transactionProof->purchaseItems->sum('total_price');
+        $totalIncomes = $transactionProof->incomes->sum('amount');
+        $totalWages = $transactionProof->workerJobs->sum('wage');
+        $totalKonsumsi = $transactionProof->workerJobs->sum('konsumsi');
+        $totalWorkerJobs = $totalWages + $totalKonsumsi;
+
+        return view('investor.partials.proof-detail-content', compact(
+            'pertanian',
+            'transactionProof',
+            'isInvestor',
+            'userInvestedPertanianIds',
+            'totalPurchases',
+            'totalIncomes',
+            'totalWages',
+            'totalKonsumsi',
+            'totalWorkerJobs'
         ));
     }
 }
