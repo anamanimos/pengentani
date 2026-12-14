@@ -25,7 +25,7 @@ Route::post('/whatsapp/webhook', [\App\Http\Controllers\WhatsappLoginController:
 Route::get('/login/whatsapp/{user}', [\App\Http\Controllers\WhatsappLoginController::class, 'autoLogin'])->name('whatsapp.login')->middleware('signed');
 
 // ADMIN / CONSOLE ROUTES
-Route::prefix('console')->middleware('auth')->group(function () {
+Route::prefix('console')->middleware(['auth', \App\Http\Middleware\EnsureConsoleAccess::class])->group(function () {
     Route::get('/dashboard', [\App\Http\Controllers\ConsoleDashboardController::class, 'index'])->name('console.dashboard');
 
     // Combined Report (Excel & PDF View)
