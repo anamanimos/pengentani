@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\File;
 use App\Models\Setting;
+use App\Services\WaGatewayService;
 
 class WhatsappSettingController extends Controller
 {
@@ -20,51 +21,23 @@ class WhatsappSettingController extends Controller
         $jid = null;
 
         try {
-            $username = env('WA_GATEWAY_USERNAME', 'admin');
-            $password = env('WA_GATEWAY_PASSWORD', 'admin');
-
-            // Check status
-            $response = Http::withBasicAuth($username, $password)
-                ->withHeaders([
-                    'X-Device-Id' => 'tanisync',
-                ])->get('https://wag.nams.my.id/app/status');
-
-            if ($response->successful()) {
-                $data = $response->json();
-                
-                // If the app is connected and logged in
-                if (isset($data['results']) && $data['results']['is_connected'] && $data['results']['is_logged_in']) {
-                    $status = 'connected';
-                    $jid = $data['results']['jid'] ?? null;
-                } else {
-                    $status = 'disconnected';
-                }
-            } else {
-                $status = 'disconnected';
-            }
+            $statusData = WaGatewayService::getStatus();
+            $status = $statusData['status'];
+            $jid = $statusData['jid'];
 
             // If disconnected, we try to generate a QR code for login
             if ($status === 'disconnected') {
-                $loginResponse = Http::withBasicAuth($username, $password)
-                    ->withHeaders([
-                        'X-Device-Id' => 'tanisync',
-                    ])->get('https://wag.nams.my.id/app/login');
-
-                if ($loginResponse->successful()) {
-                    $loginData = $loginResponse->json();
-                    if (isset($loginData['results'])) {
-                        // Pass the whole results object (could be qr_link or qr_code)
-                        $qrData = $loginData['results'];
-                    }
-                }
+                $qrData = WaGatewayService::getLoginQr();
             }
-
         } catch (\Exception $e) {
             Log::error("Failed to connect to WA Gateway: " . $e->getMessage());
             $status = 'error';
         }
 
         $wa_proof_group_id = Setting::get('wa_proof_group_id');
+        $gowa_api_version = WaGatewayService::getApiVersion();
+        $gowa_base_url = WaGatewayService::getBaseUrl();
+        $gowa_device_id = WaGatewayService::getDeviceId();
         
         $webhookLogs = [];
         $logPath = storage_path('logs/wa.txt');
@@ -74,7 +47,16 @@ class WhatsappSettingController extends Controller
             $webhookLogs = array_reverse(array_slice($lines, -20));
         }
 
-        return view('whatsapp.index', compact('status', 'qrData', 'jid', 'wa_proof_group_id', 'webhookLogs'));
+        return view('whatsapp.index', compact(
+            'status',
+            'qrData',
+            'jid',
+            'wa_proof_group_id',
+            'gowa_api_version',
+            'gowa_base_url',
+            'gowa_device_id',
+            'webhookLogs'
+        ));
     }
 
     /**
@@ -83,10 +65,24 @@ class WhatsappSettingController extends Controller
     public function saveSettings(Request $request)
     {
         $request->validate([
-            'wa_proof_group_id' => 'nullable|string'
+            'wa_proof_group_id' => 'nullable|string',
+            'gowa_api_version' => 'nullable|in:v9,v10',
+            'gowa_base_url' => 'nullable|url',
+            'gowa_device_id' => 'nullable|string|max:100',
         ]);
 
-        Setting::set('wa_proof_group_id', $request->wa_proof_group_id);
+        if ($request->has('wa_proof_group_id')) {
+            Setting::set('wa_proof_group_id', $request->wa_proof_group_id);
+        }
+        if ($request->filled('gowa_api_version')) {
+            Setting::set('gowa_api_version', $request->gowa_api_version);
+        }
+        if ($request->filled('gowa_base_url')) {
+            Setting::set('gowa_base_url', rtrim($request->gowa_base_url, '/'));
+        }
+        if ($request->filled('gowa_device_id')) {
+            Setting::set('gowa_device_id', $request->gowa_device_id);
+        }
 
         return redirect()->back()->with('success', 'Pengaturan berhasil disimpan.');
     }

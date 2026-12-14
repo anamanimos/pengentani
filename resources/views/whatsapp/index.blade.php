@@ -90,8 +90,13 @@
                                 <div class="card-header pt-7">
                                     <h3 class="card-title align-items-start flex-column">
                                         <span class="card-label fw-bold text-gray-800">Status Gateway WhatsApp</span>
-                                        <span class="text-gray-500 mt-1 fw-semibold fs-6">Kelola koneksi bot WhatsApp (tanisync)</span>
+                                        <span class="text-gray-500 mt-1 fw-semibold fs-6">Kelola koneksi bot WhatsApp ({{ $gowa_device_id }})</span>
                                     </h3>
+                                    <div class="card-toolbar">
+                                        <span class="badge {{ $gowa_api_version === 'v10' ? 'badge-light-primary' : 'badge-light-info' }} fw-bold px-3 py-2">
+                                            GOWA {{ strtoupper($gowa_api_version) }}
+                                        </span>
+                                    </div>
                                 </div>
                                 
                                 <div class="card-body">
@@ -197,6 +202,34 @@
                                 <div class="card-body">
                                     <form action="{{ route('whatsapp.settings.save') }}" method="POST">
                                         @csrf
+                                        <div class="mb-5">
+                                            <label class="form-label fw-bold">Versi API GOWA (Switcher Dual-Mode)</label>
+                                            <div class="d-flex gap-3">
+                                                <label class="btn btn-outline btn-outline-dashed btn-active-light-primary d-flex align-items-center p-4 flex-grow-1 {{ $gowa_api_version === 'v9' ? 'active' : '' }}">
+                                                    <input class="form-check-input me-3" type="radio" name="gowa_api_version" value="v9" {{ $gowa_api_version === 'v9' ? 'checked' : '' }} />
+                                                    <span class="d-flex flex-column text-start">
+                                                        <span class="fw-bold fs-6">GOWA v9</span>
+                                                        <span class="text-muted fs-8">Legacy (/app/status, /app/login)</span>
+                                                    </span>
+                                                </label>
+                                                <label class="btn btn-outline btn-outline-dashed btn-active-light-primary d-flex align-items-center p-4 flex-grow-1 {{ $gowa_api_version === 'v10' ? 'active' : '' }}">
+                                                    <input class="form-check-input me-3" type="radio" name="gowa_api_version" value="v10" {{ $gowa_api_version === 'v10' ? 'checked' : '' }} />
+                                                    <span class="d-flex flex-column text-start">
+                                                        <span class="fw-bold fs-6">GOWA v10</span>
+                                                        <span class="text-muted fs-8">Multi-Device (/devices/{id}/...)</span>
+                                                    </span>
+                                                </label>
+                                            </div>
+                                        </div>
+                                        <div class="mb-5">
+                                            <label class="form-label fw-bold">GOWA Base URL</label>
+                                            <input type="url" name="gowa_base_url" class="form-control" value="{{ $gowa_base_url }}" placeholder="https://wag.nams.my.id" />
+                                            <div class="form-text">Production: <code>https://wag.nams.my.id</code> | Staging v10: <code>https://wag2.nams.my.id</code></div>
+                                        </div>
+                                        <div class="mb-5">
+                                            <label class="form-label fw-bold">GOWA Device ID</label>
+                                            <input type="text" name="gowa_device_id" class="form-control" value="{{ $gowa_device_id }}" placeholder="tanisync" />
+                                        </div>
                                         <div class="mb-5">
                                             <label class="form-label fw-bold">ID Grup WhatsApp</label>
                                             <input type="text" name="wa_proof_group_id" class="form-control" value="{{ $wa_proof_group_id }}" placeholder="Contoh: 120363041234567890@g.us" />

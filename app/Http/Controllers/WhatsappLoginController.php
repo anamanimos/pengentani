@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Models\Setting;
 use App\Models\TransactionProof;
+use App\Services\WaGatewayService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -27,15 +29,32 @@ class WhatsappLoginController extends Controller
         // Log::info('WA Webhook: ', $request->all());
 
         $event = $request->input('event');
-        $deviceId = $request->input('device_id');
-        
+        $payload = $request->input('payload', []);
+        $deviceId = $request->input('device_id')
+            ?? ($payload['device_id'] ?? null)
+            ?? WaGatewayService::getDeviceId();
+        $deviceJid = $request->input('device_jid')
+            ?? ($payload['device_jid'] ?? null)
+            ?? $request->input('to');
+        $msgId = $payload['id'] ?? ($request->input('msg_id') ?? null);
+
+        Log::info('WA Webhook received', [
+            'event' => $event,
+            'device_id' => $deviceId,
+            'device_jid' => $deviceJid,
+            'msg_id' => $msgId,
+        ]);
+
         if ($event !== 'message') {
-            return response()->json(['status' => 'ignored_not_message']);
+            return response()->json(['status' => 'ignored_not_message'], 200);
         }
 
-        $payload = $request->input('payload');
+        if ($msgId && !Cache::add("gowa_msg_{$msgId}", true, now()->addMinutes(10))) {
+            return response()->json(['status' => 'ignored_duplicate'], 200);
+        }
+
         if (!$payload || !isset($payload['from'])) {
-            return response()->json(['status' => 'ignored_invalid_payload']);
+            return response()->json(['status' => 'ignored_invalid_payload'], 200);
         }
 
         // Prevent loops by ignoring messages sent from the bot itself
@@ -71,14 +90,12 @@ class WhatsappLoginController extends Controller
                     // Determine file name from caption or timestamp
                     $proofName = !empty($caption) ? trim($caption) : now()->format('Y-m-d H:i:s');
                     
-                    // Download image
-                    $imageUrl = "https://wag.nams.my.id/" . ltrim($imagePathUrl, '/');
+                    // Download image using dynamic GOWA_BASE_URL & device_id
                     try {
-                        $response = Http::timeout(30)->get($imageUrl);
-                        
-                        if ($response->successful()) {
-                            $imageContent = $response->body();
-                            $extension = pathinfo(parse_url($imageUrl, PHP_URL_PATH), PATHINFO_EXTENSION);
+                        $imageContent = WaGatewayService::downloadMedia($imagePathUrl, $deviceId);
+
+                        if ($imageContent !== null) {
+                            $extension = pathinfo(parse_url($imagePathUrl, PHP_URL_PATH) ?? '', PATHINFO_EXTENSION);
                             if (!$extension) $extension = 'jpg';
                             
                             $filename = 'transaction_proofs/' . Str::uuid() . '.' . $extension;
