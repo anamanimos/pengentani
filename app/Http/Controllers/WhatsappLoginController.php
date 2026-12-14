@@ -120,7 +120,7 @@ class WhatsappLoginController extends Controller
                             \App\Services\WaGatewayService::sendMessage($chatId ?: $fromLid, "Bukti Transaksi '$uniqueProofName' berhasil disimpan.");
                             return response()->json(['status' => 'proof_saved']);
                         } else {
-                            Log::error("Failed to download WA image. HTTP Status: " . $response->status());
+                            Log::error("Failed to download WA image from path: " . $imagePathUrl);
                             return response()->json(['status' => 'failed_download']);
                         }
                     } catch (\Exception $e) {
