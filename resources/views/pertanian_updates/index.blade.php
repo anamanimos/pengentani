@@ -59,7 +59,7 @@
                                     <span class="path1"></span><span class="path2"></span>
                                 </i>
                             </a>
-                            <form action="{{ route('pertanians.updates.destroy', [$pertanian->uuid, $update->id]) }}" method="POST" class="d-inline" onsubmit="return confirm('Apakah Anda yakin?');">
+                            <form action="{{ route('pertanians.updates.destroy', [$pertanian->uuid, $update->id]) }}" method="POST" class="d-inline swal-confirm-form" data-confirm-text="Apakah Anda yakin ingin menghapus update ini?">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="btn btn-icon btn-bg-light btn-active-color-danger btn-sm">

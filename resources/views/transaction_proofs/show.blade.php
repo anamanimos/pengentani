@@ -333,32 +333,46 @@
 $(document).ready(function() {
     // Inline Rename Handler
     $('#btn_inline_rename').click(function() {
-        let currentName = $('#display_proof_name').text();
-        let newName = prompt("Masukkan nama bukti baru:", currentName);
-        if (newName && newName.trim() !== '' && newName.trim() !== currentName) {
-            $.ajax({
-                url: "{{ route('transaction-proofs.rename', $transactionProof->id) }}",
-                type: 'PATCH',
-                data: {
-                    _token: '{{ csrf_token() }}',
-                    name: newName.trim()
-                },
-                success: function(res) {
-                    if (res.success) {
-                        $('#display_proof_name').text(res.name);
-                        $('#header_proof_name').text(res.name);
-                        Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Nama bukti berhasil diperbarui.', timer: 1500, showConfirmButton: false });
-                    } else {
-                        Swal.fire({ icon: 'error', title: 'Gagal', text: res.message || 'Gagal mengubah nama.' });
-                    }
-                },
-                error: function(xhr) {
-                    let msg = 'Gagal mengubah nama.';
-                    if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
-                    Swal.fire({ icon: 'error', title: 'Gagal', text: msg });
+        let currentName = $('#display_proof_name').text().trim();
+        Swal.fire({
+            title: 'Ubah Nama Bukti',
+            input: 'text',
+            inputLabel: 'Masukkan nama bukti baru:',
+            inputValue: currentName,
+            showCancelButton: true,
+            confirmButtonText: 'Simpan',
+            cancelButtonText: 'Batal',
+            inputValidator: (value) => {
+                if (!value || !value.trim()) {
+                    return 'Nama bukti tidak boleh kosong!';
                 }
-            });
-        }
+            }
+        }).then((result) => {
+            if (result.isConfirmed && result.value.trim() !== currentName) {
+                $.ajax({
+                    url: "{{ route('transaction-proofs.rename', $transactionProof->id) }}",
+                    type: 'PATCH',
+                    data: {
+                        _token: '{{ csrf_token() }}',
+                        name: result.value.trim()
+                    },
+                    success: function(res) {
+                        if (res.success) {
+                            $('#display_proof_name').text(res.name);
+                            $('#header_proof_name').text(res.name);
+                            Swal.fire({ icon: 'success', title: 'Berhasil', text: 'Nama bukti berhasil diperbarui.', timer: 1500, showConfirmButton: false });
+                        } else {
+                            Swal.fire({ icon: 'error', title: 'Gagal', text: res.message || 'Gagal mengubah nama.' });
+                        }
+                    },
+                    error: function(xhr) {
+                        let msg = 'Gagal mengubah nama.';
+                        if (xhr.responseJSON && xhr.responseJSON.message) msg = xhr.responseJSON.message;
+                        Swal.fire({ icon: 'error', title: 'Gagal', text: msg });
+                    }
+                });
+            }
+        });
     });
 
     // Standalone Delete Proof Handler

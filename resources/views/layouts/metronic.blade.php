@@ -194,6 +194,32 @@
             lightbox.open();
         }
     </script>
+    <script>
+        document.addEventListener('submit', function(e) {
+            const form = e.target.closest('.swal-confirm-form');
+            if (!form || form.dataset.swalConfirmed === 'true') return;
+            e.preventDefault();
+            const text = form.dataset.confirmText || 'Apakah Anda yakin ingin melanjutkan?';
+            Swal.fire({
+                title: 'Konfirmasi',
+                text: text,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Ya, Lanjutkan',
+                cancelButtonText: 'Batal',
+                buttonsStyling: false,
+                customClass: {
+                    confirmButton: 'btn btn-danger me-3',
+                    cancelButton: 'btn btn-light'
+                }
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    form.dataset.swalConfirmed = 'true';
+                    form.submit();
+                }
+            });
+        });
+    </script>
     @stack('scripts')
     <!--end::Javascript-->
 </body>

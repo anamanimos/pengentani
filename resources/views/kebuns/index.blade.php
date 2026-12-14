@@ -80,10 +80,10 @@
                                 <a href="{{ route('kebuns.edit', $kebun->id) }}" class="menu-link px-3">Edit</a>
                             </div>
                             <div class="menu-item px-3">
-                                <form action="{{ route('kebuns.destroy', $kebun->id) }}" method="POST" class="d-inline">
+                                <form action="{{ route('kebuns.destroy', $kebun->id) }}" method="POST" class="d-inline swal-confirm-form" data-confirm-text="Apakah Anda yakin ingin menghapus kebun ini?">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="submit" class="menu-link px-3 w-100 border-0 bg-transparent text-start text-danger" onclick="return confirm('Apakah Anda yakin ingin menghapus kebun ini?');">Hapus</button>
+                                    <button type="submit" class="menu-link px-3 w-100 border-0 bg-transparent text-start text-danger">Hapus</button>
                                 </form>
                             </div>
                         </div>

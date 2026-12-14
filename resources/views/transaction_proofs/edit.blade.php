@@ -248,14 +248,22 @@ $(document).ready(function() {
         if (currentMode === 'text') {
             e.preventDefault();
             let pos = getCanvasCoords(e);
-            let userText = prompt("Masukkan Teks / Angka Koreksi:", "");
-            if (userText && userText.trim() !== '') {
-                ctx.fillStyle = currentColor;
-                let fontSize = Math.max(16, currentLineWidth * 5);
-                ctx.font = `bold ${fontSize}px sans-serif`;
-                ctx.fillText(userText.trim(), pos.x, pos.y);
-                pushUndoState();
-            }
+            Swal.fire({
+                title: 'Tambah Teks Koreksi',
+                input: 'text',
+                inputLabel: 'Masukkan Teks / Angka Koreksi:',
+                showCancelButton: true,
+                confirmButtonText: 'Tambahkan',
+                cancelButtonText: 'Batal'
+            }).then((result) => {
+                if (result.isConfirmed && result.value && result.value.trim() !== '') {
+                    ctx.fillStyle = currentColor;
+                    let fontSize = Math.max(16, currentLineWidth * 5);
+                    ctx.font = `bold ${fontSize}px sans-serif`;
+                    ctx.fillText(result.value.trim(), pos.x, pos.y);
+                    pushUndoState();
+                }
+            });
             return;
         }
 
