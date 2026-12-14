@@ -135,16 +135,19 @@ class WaGatewayService
     public static function sendMessage(string $phone, string $message): bool
     {
         try {
-            $phone = preg_replace('/[^0-9]/', '', $phone);
-            if (substr($phone, 0, 1) === '0') {
-                $phone = '62' . substr($phone, 1);
+            $isGroup = str_ends_with($phone, '@g.us');
+            if (!str_contains($phone, '@')) {
+                $phone = preg_replace('/[^0-9]/', '', $phone);
+                if (substr($phone, 0, 1) === '0') {
+                    $phone = '62' . substr($phone, 1);
+                }
             }
 
             $deviceId = self::getDeviceId();
             $response = self::client($deviceId)->post(self::buildEndpoint('send_message', $deviceId), [
                 'phone' => $phone,
                 'message' => $message,
-                'isGroup' => false,
+                'isGroup' => $isGroup,
             ]);
 
             if ($response->successful()) {
