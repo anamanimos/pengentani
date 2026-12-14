@@ -134,7 +134,7 @@ class PertanianController extends Controller
     {
         if ($pertanian->user_id !== Auth::id()) abort(403);
 
-        $pertanian->load(['kebun', 'admin', 'pengelolaEntity.users', 'tanamans.tanaman', 'biayas', 'investors.entity.users', 'purchases.store', 'workerJobs.worker', 'workerJobs.category', 'incomes', 'withdrawals.user']);
+        $pertanian->load(['kebun', 'admin', 'pengelolaEntity.users', 'tanamans.tanaman', 'biayas', 'investors.entity.users', 'purchases.store', 'purchases.items.purchaseCategory', 'workerJobs.worker', 'workerJobs.category', 'incomes', 'withdrawals.user']);
 
         $totalBiaya = $pertanian->biayas->sum('total');
         
@@ -237,19 +237,37 @@ class PertanianController extends Controller
         $realisasiList = collect();
 
         foreach ($pertanian->purchases as $purchase) {
-            $desc = $purchase->store->name ?? '-';
-            if (!empty($purchase->invoice_number) && $purchase->invoice_number !== '-') {
-                $desc .= ' (Inv: ' . $purchase->invoice_number . ')';
-            }
+            if ($purchase->items->isNotEmpty()) {
+                foreach ($purchase->items as $item) {
+                    $desc = trim((string) $item->description);
+                    if ($desc === '' || $desc === '-') {
+                        $desc = $item->purchaseCategory->name ?? $item->category ?? ($purchase->store->name ?? '-');
+                    }
 
-            $realisasiList->push((object)[
-                'date' => $purchase->date,
-                'kategori' => 'Pembelian Material',
-                'deskripsi' => $desc,
-                'nominal' => $purchase->total_amount,
-                'icon' => 'ki-shop',
-                'color' => 'primary'
-            ]);
+                    $realisasiList->push((object)[
+                        'date' => $purchase->date,
+                        'kategori' => 'Pembelian Material',
+                        'deskripsi' => $desc,
+                        'nominal' => $item->total_price,
+                        'icon' => 'ki-shop',
+                        'color' => 'primary'
+                    ]);
+                }
+            } else {
+                $desc = $purchase->store->name ?? '-';
+                if (!empty($purchase->invoice_number) && $purchase->invoice_number !== '-') {
+                    $desc .= ' (Inv: ' . $purchase->invoice_number . ')';
+                }
+
+                $realisasiList->push((object)[
+                    'date' => $purchase->date,
+                    'kategori' => 'Pembelian Material',
+                    'deskripsi' => $desc,
+                    'nominal' => $purchase->total_amount,
+                    'icon' => 'ki-shop',
+                    'color' => 'primary'
+                ]);
+            }
         }
 
         foreach ($pertanian->workerJobs as $job) {
