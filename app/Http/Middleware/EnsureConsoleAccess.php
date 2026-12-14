@@ -13,6 +13,10 @@ class EnsureConsoleAccess
      */
     public function handle(Request $request, Closure $next): Response
     {
+        if ($request->is('console/users/stop-impersonate')) {
+            return $next($request);
+        }
+
         $user = $request->user();
 
         if ($user && $user->isInvestor()) {
@@ -20,7 +24,7 @@ class EnsureConsoleAccess
                 return response()->json(['message' => 'Akses ditolak untuk akun investor.'], 403);
             }
 
-            return redirect('/investor/dashboard');
+            return redirect('/dashboard');
         }
 
         return $next($request);
