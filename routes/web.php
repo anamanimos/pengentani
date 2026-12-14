@@ -23,15 +23,6 @@ Route::post('/autologin/{user}/force', [\App\Http\Controllers\AutoLoginControlle
 // WHATSAPP LOGIN & WEBHOOK
 Route::post('/whatsapp/webhook', [\App\Http\Controllers\WhatsappLoginController::class, 'handleWebhook']);
 Route::get('/login/whatsapp/{user}', [\App\Http\Controllers\WhatsappLoginController::class, 'autoLogin'])->name('whatsapp.login')->middleware('signed');
-Route::get('/whatsapp/debug-log', function () {
-    $waLog = file_exists(storage_path('logs/wa.txt'))
-        ? implode("", array_slice(file(storage_path('logs/wa.txt')), -30))
-        : 'wa.txt not found';
-    $laravelLog = file_exists(storage_path('logs/laravel.log'))
-        ? implode("", array_slice(file(storage_path('logs/laravel.log')), -80))
-        : 'laravel.log not found';
-    return response("=== WA.TXT (last 30) ===\n{$waLog}\n\n=== LARAVEL.LOG (last 80) ===\n{$laravelLog}", 200, ['Content-Type' => 'text/plain']);
-});
 
 // ADMIN / CONSOLE ROUTES
 Route::prefix('console')->middleware('auth')->group(function () {
